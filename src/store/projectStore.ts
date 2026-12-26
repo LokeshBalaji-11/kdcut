@@ -271,6 +271,9 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     const overlappingText = get().clips.filter(
       (clip) => clip.kind === 'text' && start < clip.start + clip.duration && start + 3 > clip.start,
     )
+    const freeY = [0.82, 0.18, 0.5, 0.34, 0.66].find((y) =>
+      overlappingText.every((item) => Math.abs((item.y ?? 0.82) - y) >= 0.15),
+    )
     const clip: TimelineClip = {
       id: createId('clip'),
       trackId: TEXT_TRACK_ID,
@@ -286,7 +289,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
       fontSize: 56,
       color: '#ffffff',
       x: 0.5,
-      y: overlappingText.length > 0 ? 0.18 : 0.82,
+      y: freeY ?? 0.18,
     }
     set((state) => ({
       past: appendHistory(state.past, cloneClips(state.clips)),

@@ -171,3 +171,24 @@ describe('projectStore', () => {
     expect(textClips[1].y).toBe(0.18)
   })
 })
+
+it('places simultaneous titles separately and reuses a slot at the end', () => {
+  seedStore([], [])
+  const { addTextOverlay, setPlayhead } = useProjectStore.getState()
+  addTextOverlay()
+  addTextOverlay()
+  addTextOverlay()
+  expect(useProjectStore.getState().clips.map((clip) => clip.y)).toEqual([0.82, 0.18, 0.5])
+  setPlayhead(3)
+  addTextOverlay()
+  expect(useProjectStore.getState().clips.at(-1)?.y).toBe(0.82)
+})
+
+it('avoids a manually positioned title near the top', () => {
+  seedStore([], [])
+  const { addTextOverlay, updateClip } = useProjectStore.getState()
+  addTextOverlay()
+  updateClip(useProjectStore.getState().clips[0].id, { y: 0.19 })
+  addTextOverlay()
+  expect(useProjectStore.getState().clips.map((clip) => clip.y)).toEqual([0.19, 0.82])
+})
