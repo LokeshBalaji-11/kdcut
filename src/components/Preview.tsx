@@ -10,6 +10,7 @@ export function Preview() {
   const clips = useProjectStore((state) => state.clips)
   const assets = useProjectStore((state) => state.assets)
   const playing = useProjectStore((state) => state.playing)
+  const playbackRate = useProjectStore((state) => state.playbackRate)
   const playhead = useProjectStore((state) => state.playhead)
   const volume = useProjectStore((state) => state.volume)
   const muted = useProjectStore((state) => state.muted)
@@ -80,13 +81,15 @@ export function Preview() {
 
       const current = useProjectStore.getState()
       if (current.playing) {
-        const next = current.playhead + dt
+        const next = current.playhead + dt * current.playbackRate
         const total = Math.max(
           current.clips.reduce((max, clip) => Math.max(max, clip.start + clip.duration), 0),
           1,
         )
-        if (next >= total) {
-          useProjectStore.setState({ playhead: total, playing: false })
+        if (current.playbackRate > 0 && next >= total) {
+          useProjectStore.setState({ playhead: total, playing: false, playbackRate: 1 })
+        } else if (current.playbackRate < 0 && next <= 0) {
+          useProjectStore.setState({ playhead: 0, playing: false, playbackRate: 1 })
         } else {
           useProjectStore.setState({ playhead: next })
         }
@@ -100,6 +103,7 @@ export function Preview() {
         latest.playing,
         latest.volume,
         latest.muted,
+        latest.playbackRate,
       )
       mediaRuntime.draw(ctx, latest.clips, latest.assets, latest.playhead, latest.width, latest.height)
       if (latest.playing) {
@@ -139,6 +143,11 @@ export function Preview() {
         </button>
         <div className="timecode" data-testid="timecode">
           {formatTimecode(playhead)} / {formatTimecode(duration())}
+          {playing && playbackRate !== 1 ? (
+            <span className="speed-pill" data-testid="playback-rate">
+              {playbackRate}×
+            </span>
+          ) : null}
         </div>
         <input
           type="range"

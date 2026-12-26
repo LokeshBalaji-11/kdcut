@@ -1,18 +1,24 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Header } from './components/Header'
 import { Inspector } from './components/Inspector'
 import { MediaBin } from './components/MediaBin'
 import { Preview } from './components/Preview'
+import { ShortcutsModal } from './components/ShortcutsModal'
 import { Timeline } from './components/Timeline'
 import { useProjectStore } from './store/projectStore'
 
 export default function App() {
+  const [showShortcuts, setShowShortcuts] = useState(false)
   const hydrate = useProjectStore((state) => state.hydrate)
   const hydrated = useProjectStore((state) => state.hydrated)
   const deleteSelected = useProjectStore((state) => state.deleteSelected)
   const togglePlay = useProjectStore((state) => state.togglePlay)
   const undo = useProjectStore((state) => state.undo)
   const redo = useProjectStore((state) => state.redo)
+  const shuttleBackward = useProjectStore((state) => state.shuttleBackward)
+  const pausePlayback = useProjectStore((state) => state.pausePlayback)
+  const shuttleForward = useProjectStore((state) => state.shuttleForward)
+  const stepFrame = useProjectStore((state) => state.stepFrame)
 
   useEffect(() => {
     void hydrate()
@@ -21,6 +27,13 @@ export default function App() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
+      if (showShortcuts) {
+        if (event.key === 'Escape' || (event.key === '?' && !event.metaKey && !event.ctrlKey && !event.altKey)) {
+          event.preventDefault()
+          setShowShortcuts(false)
+        }
+        return
+      }
       const tag = target?.tagName ?? ''
       if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || target.isContentEditable)) {
         return
@@ -39,10 +52,44 @@ export default function App() {
         redo()
         return
       }
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+
+      if (event.key === '?') {
+        event.preventDefault()
+        setShowShortcuts((open) => !open)
+        return
+      }
       if (event.code === 'Space') {
         if (tag === 'BUTTON') return
         event.preventDefault()
         togglePlay()
+        return
+      }
+      const lower = event.key.toLowerCase()
+      if (lower === 'j') {
+        event.preventDefault()
+        shuttleBackward()
+        return
+      }
+      if (lower === 'k') {
+        event.preventDefault()
+        pausePlayback()
+        return
+      }
+      if (lower === 'l') {
+        event.preventDefault()
+        shuttleForward()
+        return
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        stepFrame(-1)
+        return
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        stepFrame(1)
+        return
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {
         if (tag === 'BUTTON') return
@@ -51,7 +98,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [deleteSelected, redo, togglePlay, undo])
+  }, [deleteSelected, pausePlayback, redo, showShortcuts, shuttleBackward, shuttleForward, stepFrame, togglePlay, undo])
 
   if (!hydrated) {
     return (
@@ -70,6 +117,7 @@ export default function App() {
         <Inspector />
       </div>
       <Timeline />
+      <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} />
     </div>
   )
 }
