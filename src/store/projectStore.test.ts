@@ -260,3 +260,15 @@ it('wraps playback only at the endpoints, not at adjacent scrub steps', () => {
   shuttleBackward()
   expect(useProjectStore.getState().playhead).toBe(0.01)
 })
+
+it('allows long timeline fit scales and respects both zoom bounds', () => {
+  const { setPxPerSecond } = useProjectStore.getState()
+  const minimum = 200 / 125
+  setPxPerSecond(1100 / 125, minimum)
+  expect(useProjectStore.getState().pxPerSecond).toBe(8.8)
+  setPxPerSecond(0, minimum)
+  expect(useProjectStore.getState().pxPerSecond).toBe(minimum)
+  setPxPerSecond(300, minimum)
+  expect(useProjectStore.getState().pxPerSecond).toBe(240)
+  setPxPerSecond(80)
+})

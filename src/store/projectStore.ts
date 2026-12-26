@@ -104,7 +104,7 @@ interface EditorState {
   resetProject: () => Promise<void>
   hydrate: () => Promise<void>
   persist: () => void
-  setPxPerSecond: (value: number) => void
+  setPxPerSecond: (value: number, minimum?: number) => void
   setBusyLabel: (label: string | null) => void
   setExportProgress: (progress: number | null) => void
   setStatusMessage: (message: string | null) => void
@@ -641,7 +641,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     saveProjectSnapshot(snapshotFromState(get()))
   },
 
-  setPxPerSecond: (value) => set({ pxPerSecond: clamp(value, 20, 240) }),
+  setPxPerSecond: (value, minimum = 20) => set({ pxPerSecond: clamp(value, minimum, 240) }),
 
   setBusyLabel: (busyLabel) => set({ busyLabel }),
   setExportProgress: (exportProgress) => set({ exportProgress }),

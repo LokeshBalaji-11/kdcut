@@ -47,7 +47,8 @@ export function Timeline() {
     beforeClips: TimelineClip[]
   } | null>(null)
 
-  const tickStep = pxPerSecond < 30 ? 5 : pxPerSecond < 50 ? 2 : 1
+  const minimumZoom = Math.min(20, 200 / totalDuration, pxPerSecond)
+  const tickStep = pxPerSecond < 30 ? 5 * Math.ceil(20 / pxPerSecond) : pxPerSecond < 50 ? 2 : 1
   const finishDrag = () => {
     const drag = dragRef.current
     dragRef.current = null
@@ -66,7 +67,7 @@ export function Timeline() {
   const fitToScreen = () => {
     const containerWidth = scrollRef.current?.clientWidth ?? 800
     const available = Math.max(200, containerWidth - 148 - 32)
-    setPxPerSecond(available / totalDuration)
+    setPxPerSecond(available / totalDuration, minimumZoom)
     if (scrollRef.current) {
       scrollRef.current.scrollLeft = 0
     }
@@ -109,9 +110,9 @@ export function Timeline() {
         </button>
         <button
           className="btn"
-          disabled={pxPerSecond <= 20}
+          disabled={pxPerSecond <= minimumZoom}
           data-testid="zoom-out"
-          onClick={() => setPxPerSecond(pxPerSecond / 1.25)}
+          onClick={() => setPxPerSecond(pxPerSecond / 1.25, minimumZoom)}
           aria-label="Zoom timeline out"
         >
           −
@@ -120,7 +121,7 @@ export function Timeline() {
           className="btn"
           disabled={pxPerSecond >= 240}
           data-testid="zoom-in"
-          onClick={() => setPxPerSecond(pxPerSecond * 1.25)}
+          onClick={() => setPxPerSecond(pxPerSecond * 1.25, minimumZoom)}
           aria-label="Zoom timeline in"
         >
           +
@@ -129,11 +130,11 @@ export function Timeline() {
           Zoom
           <input
             type="range"
-            min={20}
+            min={minimumZoom}
             max={240}
             step="any"
             value={pxPerSecond}
-            onChange={(event) => setPxPerSecond(Number(event.target.value))}
+            onChange={(event) => setPxPerSecond(Number(event.target.value), minimumZoom)}
             aria-label="Timeline zoom"
             data-testid="timeline-zoom"
           />
