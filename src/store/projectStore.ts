@@ -69,6 +69,7 @@ interface EditorState {
   selectedClipId: string | null
   playhead: number
   playing: boolean
+  playbackRate: number
   volume: number
   muted: boolean
   pxPerSecond: number
@@ -80,8 +81,13 @@ interface EditorState {
   setPlayhead: (time: number) => void
   setPlaying: (playing: boolean) => void
   togglePlay: () => void
+  shuttleBackward: () => void
+  pausePlayback: () => void
+  shuttleForward: () => void
+  stepFrame: (frames: number) => void
   setVolume: (volume: number) => void
   toggleMute: () => void
+  setCanvasSize: (width: number, height: number) => void
   selectClip: (id: string | null) => void
   importFiles: (files: FileList | File[]) => Promise<void>
   addAssetToTimeline: (assetId: string) => void
@@ -135,6 +141,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
   selectedClipId: null,
   playhead: 0,
   playing: false,
+  playbackRate: 1,
   volume: 1,
   muted: false,
   pxPerSecond: 80,
@@ -150,20 +157,57 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     set({ playhead: clamp(snapTime(time), 0, duration) })
   },
 
-  setPlaying: (playing) => set({ playing }),
+  setPlaying: (playing) => set({ playing, playbackRate: playing ? get().playbackRate : 1 }),
 
   togglePlay: () => {
     const { playing, playhead, duration } = get()
     if (!playing && playhead >= duration() - 0.01) {
-      set({ playhead: 0, playing: true })
+      set({ playhead: 0, playing: true, playbackRate: 1 })
       return
     }
-    set({ playing: !playing })
+    set({ playing: !playing, playbackRate: 1 })
+  },
+
+  shuttleBackward: () => {
+    const { playing, playbackRate, playhead, duration } = get()
+    let nextRate = -1
+    if (playing && playbackRate < 0) {
+      nextRate = playbackRate === -1 ? -2 : -4
+    }
+    const nextPlayhead = playhead <= 0.01 ? duration() : playhead
+    set({ playing: true, playbackRate: nextRate, playhead: nextPlayhead })
+  },
+
+  pausePlayback: () => set({ playing: false, playbackRate: 1 }),
+
+  shuttleForward: () => {
+    const { playing, playbackRate, playhead, duration } = get()
+    let nextRate = 1
+    if (playing && playbackRate > 0) {
+      nextRate = playbackRate === 1 ? 2 : 4
+    }
+    const nextPlayhead = playhead >= duration() - 0.01 ? 0 : playhead
+    set({ playing: true, playbackRate: nextRate, playhead: nextPlayhead })
+  },
+
+  stepFrame: (frames) => {
+    const { playhead, duration } = get()
+    const frameDuration = 1 / 30
+    set({
+      playing: false,
+      playbackRate: 1,
+      playhead: clamp(snapTime(playhead + frames * frameDuration, 0.001), 0, duration()),
+    })
   },
 
   setVolume: (volume) => set({ volume: clamp(volume, 0, 1), muted: volume === 0 ? get().muted : false }),
 
   toggleMute: () => set({ muted: !get().muted }),
+
+  setCanvasSize: (width, height) => {
+    set({ width, height })
+    get().persist()
+  },
 
   selectClip: (id) => set({ selectedClipId: id }),
 
@@ -357,11 +401,13 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     const { selectedClipId, clips, playhead } = get()
     const clip = clips.find((item) => item.id === selectedClipId)
     if (!clip) return
-    if (playhead <= clip.start + MIN_CLIP_DURATION || playhead >= clip.start + clip.duration - MIN_CLIP_DURATION) {
-      set({ statusMessage: 'Move the playhead inside the selected clip to split it.' })
+    const offset = playhead - clip.start
+    // Subtracting decimal timestamps can put an exact boundary a few ulps below the minimum.
+    const tolerance = Number.EPSILON * Math.max(1, playhead, clip.start + clip.duration) * 2
+    if (Math.min(offset, clip.duration - offset) + tolerance < MIN_CLIP_DURATION) {
+      set({ statusMessage: `Each side of the split must be at least ${MIN_CLIP_DURATION} s long.` })
       return
     }
-    const offset = playhead - clip.start
     const left: TimelineClip = {
       ...clip,
       duration: offset,
