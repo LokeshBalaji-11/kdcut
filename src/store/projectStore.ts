@@ -161,7 +161,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
 
   togglePlay: () => {
     const { playing, playhead, duration } = get()
-    if (!playing && playhead >= duration() - 0.01) {
+    if (!playing && playhead >= duration()) {
       set({ playhead: 0, playing: true, playbackRate: 1 })
       return
     }
@@ -174,7 +174,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     if (playing && playbackRate < 0) {
       nextRate = playbackRate === -1 ? -2 : -4
     }
-    const nextPlayhead = playhead <= 0.01 ? duration() : playhead
+    const nextPlayhead = playhead <= 0 ? duration() : playhead
     set({ playing: true, playbackRate: nextRate, playhead: nextPlayhead })
   },
 
@@ -186,7 +186,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     if (playing && playbackRate > 0) {
       nextRate = playbackRate === 1 ? 2 : 4
     }
-    const nextPlayhead = playhead >= duration() - 0.01 ? 0 : playhead
+    const nextPlayhead = playhead >= duration() ? 0 : playhead
     set({ playing: true, playbackRate: nextRate, playhead: nextPlayhead })
   },
 
