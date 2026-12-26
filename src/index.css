@@ -509,3 +509,8 @@ button {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
 }
+
+.clip:focus-visible {
+  outline: 2px dashed #67e8f9;
+  outline-offset: 3px;
+}

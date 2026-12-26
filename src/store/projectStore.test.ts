@@ -285,3 +285,23 @@ it('selects the restored clip unless another selection survives', () => {
   undo()
   expect(useProjectStore.getState().selectedClipId).toBe(sampleImageClip.id)
 })
+
+it('renders keyboard-accessible clip buttons with timing and selection', async () => {
+  const { createElement } = await import('react')
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const { Timeline } = await import('../components/Timeline')
+  const initial = useProjectStore.getInitialState()
+  const original = { ...initial }
+  Object.assign(initial, {
+
+    clips: [sampleVideoClip, { ...sampleVideoClip, id: 'second', start: 5 }],
+    selectedClipId: 'second',
+  })
+  try {
+    const html = renderToStaticMarkup(createElement(Timeline))
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="clip.mp4, video at 0.00 s"/)
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="clip.mp4, video at 5.00 s"/)
+  } finally {
+    Object.assign(initial, original)
+  }
+})

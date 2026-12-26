@@ -200,7 +200,11 @@ export function Timeline() {
                 {clips
                   .filter((clip) => clip.trackId === track.id)
                   .map((clip) => (
-                    <div
+                    <button
+                      type="button"
+                      aria-pressed={selectedClipId === clip.id}
+                      aria-label={`${clip.text?.trim() || clip.name}, ${clip.kind} at ${clip.start.toFixed(2)} s`}
+                      onClick={() => selectClip(clip.id)}
                       key={clip.id}
                       className={`clip ${selectedClipId === clip.id ? 'selected' : ''}`}
                       data-testid={`clip-${clip.kind}`}
@@ -246,7 +250,7 @@ export function Timeline() {
                       <span className="clip-handle start" data-handle="start" />
                       {clip.kind === 'text' ? clip.text : clip.name}
                       <span className="clip-handle end" data-handle="end" />
-                    </div>
+                    </button>
                   ))}
               </div>
             </div>
