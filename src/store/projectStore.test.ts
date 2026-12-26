@@ -305,3 +305,11 @@ it('renders keyboard-accessible clip buttons with timing and selection', async (
     Object.assign(initial, original)
   }
 })
+
+it('allows deletion only from a selected clip button', async () => {
+  const { canDeleteFromButton } = await import('../lib/shortcuts')
+  const clip = { contains: (name: string) => name === 'clip' }
+  expect(canDeleteFromButton({ classList: clip, ariaPressed: 'true' })).toBe(true)
+  expect(canDeleteFromButton({ classList: clip, ariaPressed: 'false' })).toBe(false)
+  expect(canDeleteFromButton({ classList: { contains: () => false }, ariaPressed: 'true' })).toBe(false)
+})

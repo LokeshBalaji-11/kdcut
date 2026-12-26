@@ -1,3 +1,4 @@
+import { canDeleteFromButton } from './lib/shortcuts'
 import { useEffect, useState } from 'react'
 import { Header } from './components/Header'
 import { Inspector } from './components/Inspector'
@@ -98,7 +99,7 @@ export default function App() {
         return
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {
-        if (tag === 'BUTTON') return
+        if (tag === 'BUTTON' && (!target || !canDeleteFromButton(target))) return
         event.preventDefault()
         deleteSelected()
       }
