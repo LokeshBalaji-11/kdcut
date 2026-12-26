@@ -274,6 +274,9 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     const overlappingText = get().clips.filter(
       (clip) => clip.kind === 'text' && start < clip.start + clip.duration && start + 3 > clip.start,
     )
+    const freeY = [0.82, 0.18, 0.5, 0.34, 0.66].find((y) =>
+      overlappingText.every((item) => Math.abs((item.y ?? 0.82) - y) >= 0.15),
+    )
     const clip: TimelineClip = {
       id: createId('clip'),
       trackId: TEXT_TRACK_ID,
@@ -289,7 +292,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
       fontSize: 56,
       color: '#ffffff',
       x: 0.5,
-      y: overlappingText.length > 0 ? 0.18 : 0.82,
+      y: freeY ?? 0.18,
     }
     set((state) => ({
       past: appendHistory(state.past, cloneClips(state.clips)),
@@ -406,11 +409,13 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     const { selectedClipId, clips, playhead } = get()
     const clip = clips.find((item) => item.id === selectedClipId)
     if (!clip) return
-    if (playhead <= clip.start + MIN_CLIP_DURATION || playhead >= clip.start + clip.duration - MIN_CLIP_DURATION) {
-      set({ statusMessage: 'Move the playhead inside the selected clip to split it.' })
+    const offset = playhead - clip.start
+    // Subtracting decimal timestamps can put an exact boundary a few ulps below the minimum.
+    const tolerance = Number.EPSILON * Math.max(1, playhead, clip.start + clip.duration) * 2
+    if (Math.min(offset, clip.duration - offset) + tolerance < MIN_CLIP_DURATION) {
+      set({ statusMessage: `Each side of the split must be at least ${MIN_CLIP_DURATION} s long.` })
       return
     }
-    const offset = playhead - clip.start
     const left: TimelineClip = {
       ...clip,
       duration: offset,

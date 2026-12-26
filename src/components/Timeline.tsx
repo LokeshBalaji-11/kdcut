@@ -1,3 +1,4 @@
+import { rulerTicks } from '../lib/ruler'
 import { useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import type { TimelineClip } from '../types'
@@ -60,14 +61,7 @@ export function Timeline() {
     persist()
   }
 
-  const ticks = useMemo(() => {
-    const total = Math.ceil(totalDuration + 4)
-    const values: number[] = []
-    for (let t = 0; t <= total; t += tickStep) {
-      values.push(t)
-    }
-    return values
-  }, [totalDuration, tickStep])
+  const ticks = useMemo(() => rulerTicks(totalDuration, tickStep), [totalDuration, tickStep])
 
   const fitToScreen = () => {
     const containerWidth = scrollRef.current?.clientWidth ?? 800
