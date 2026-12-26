@@ -229,3 +229,17 @@ it('steps at 30 fps without accumulating millisecond drift', () => {
   stepFrame(300)
   expect(useProjectStore.getState().playhead).toBe(useProjectStore.getState().duration())
 })
+
+it('keeps the out point when editing only the in point of a split clip', () => {
+  seedStore([sampleVideoAsset], [sampleVideoClip], 1)
+  const { splitSelected, updateClip, undo } = useProjectStore.getState()
+  splitSelected()
+  updateClip('clip_1', { trimIn: 2 })
+  const left = useProjectStore.getState().clips[0]
+  expect(left.trimOut).toBe(1)
+  expect(left.trimIn).toBeCloseTo(1 - MIN_CLIP_DURATION)
+  undo()
+  expect(useProjectStore.getState().clips[0]).toMatchObject({ trimIn: 0, trimOut: 1 })
+  updateClip('clip_1', { trimIn: 2, trimOut: 3 })
+  expect(useProjectStore.getState().clips[0]).toMatchObject({ trimIn: 2, trimOut: 3 })
+})

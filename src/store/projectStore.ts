@@ -344,7 +344,8 @@ export const useProjectStore = create<EditorState>((set, get) => ({
         if (patch.trimIn !== undefined || patch.trimOut !== undefined) {
           const rawIn = Number.isFinite(next.trimIn) ? next.trimIn : clip.trimIn
           const rawOut = Number.isFinite(next.trimOut) ? next.trimOut : clip.trimOut
-          const maxTrimIn = Math.max(0, sourceDuration - MIN_CLIP_DURATION)
+          const limit = patch.trimOut === undefined ? Math.min(sourceDuration, rawOut) : sourceDuration
+          const maxTrimIn = Math.max(0, limit - MIN_CLIP_DURATION)
           next.trimIn = clamp(rawIn, 0, maxTrimIn)
           next.trimOut = clamp(rawOut, next.trimIn + MIN_CLIP_DURATION, sourceDuration)
           next.duration = next.trimOut - next.trimIn
