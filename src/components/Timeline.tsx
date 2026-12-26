@@ -1,3 +1,4 @@
+import { rulerTicks } from '../lib/ruler'
 import { useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import type { TimelineClip } from '../types'
@@ -47,10 +48,7 @@ export function Timeline() {
     changed: boolean
   } | null>(null)
 
-  const ticks = useMemo(() => {
-    const total = Math.ceil(totalDuration + 4)
-    return Array.from({ length: total + 1 }, (_, index) => index)
-  }, [totalDuration])
+  const ticks = useMemo(() => rulerTicks(totalDuration), [totalDuration])
 
   const timeFromEvent = (event: ReactPointerEvent | PointerEvent, lane: HTMLElement) => {
     const rect = lane.getBoundingClientRect()
