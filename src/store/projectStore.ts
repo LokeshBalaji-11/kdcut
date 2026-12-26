@@ -215,6 +215,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
   selectClip: (id) => set({ selectedClipId: id }),
 
   importFiles: async (files) => {
+    if (get().busyLabel) return
     const list = Array.from(files)
     if (list.length === 0) return
     set({ busyLabel: 'Importing media…', statusMessage: null })

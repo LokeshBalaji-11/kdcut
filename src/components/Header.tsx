@@ -111,7 +111,7 @@ export function Header() {
           className="btn btn-primary"
           data-testid="export-button"
           onClick={() => void onExport()}
-          disabled={exporting}
+          disabled={exporting || Boolean(busyLabel)}
         >
           Export
         </button>

@@ -20,7 +20,8 @@ export function MediaBin() {
         className={`dropzone ${dragging ? 'active' : ''}`}
         onDragOver={(event) => {
           event.preventDefault()
-          setDragging(true)
+          if (busyLabel) event.dataTransfer.dropEffect = 'none'
+          setDragging(!busyLabel)
         }}
         onDragLeave={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -62,6 +63,7 @@ export function MediaBin() {
           type="file"
           accept={ACCEPT_MEDIA}
           multiple
+          disabled={Boolean(busyLabel)}
           hidden
           onChange={(event) => {
             if (event.target.files) void importFiles(event.target.files)

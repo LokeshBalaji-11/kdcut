@@ -313,3 +313,15 @@ it('allows deletion only from a selected clip button', async () => {
   expect(canDeleteFromButton({ classList: clip, ariaPressed: 'false' })).toBe(false)
   expect(canDeleteFromButton({ classList: { contains: () => false }, ariaPressed: 'true' })).toBe(false)
 })
+
+it('rejects dropped files without disturbing a busy operation', async () => {
+  const { setBusyLabel, importFiles } = useProjectStore.getState()
+  setBusyLabel('Exporting')
+  try {
+    const before = useProjectStore.getState()
+    await importFiles([new File(['test'], 'test.png', { type: 'image/png' })])
+    expect(useProjectStore.getState()).toBe(before)
+  } finally {
+    setBusyLabel(null)
+  }
+})
