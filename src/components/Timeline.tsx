@@ -26,6 +26,11 @@ export function Timeline() {
   const addTextOverlay = useProjectStore((state) => state.addTextOverlay)
   const setPxPerSecond = useProjectStore((state) => state.setPxPerSecond)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const canUndo = useProjectStore((state) => state.past.length > 0)
+  const canRedo = useProjectStore((state) => state.future.length > 0)
+  const undo = useProjectStore((state) => state.undo)
+  const redo = useProjectStore((state) => state.redo)
+  const commitHistorySnapshot = useProjectStore((state) => state.commitHistorySnapshot)
 
   const totalDuration = useMemo(
     () => Math.max(clips.reduce((max, clip) => Math.max(max, clip.start + clip.duration), 0), 1),
@@ -38,6 +43,8 @@ export function Timeline() {
     originX: number
     originStart: number
     originEnd: number
+    beforeClips: TimelineClip[]
+    changed: boolean
   } | null>(null)
 
   const ticks = useMemo(() => {
@@ -53,6 +60,24 @@ export function Timeline() {
   return (
     <section className="timeline">
       <div className="timeline-toolbar">
+        <button
+          className="btn"
+          data-testid="undo-button"
+          onClick={undo}
+          disabled={!canUndo}
+          title="Undo (Ctrl/Cmd+Z)"
+        >
+          Undo
+        </button>
+        <button
+          className="btn"
+          data-testid="redo-button"
+          onClick={redo}
+          disabled={!canRedo}
+          title="Redo (Ctrl/Cmd+Shift+Z)"
+        >
+          Redo
+        </button>
         <button className="btn" data-testid="split-clip" onClick={splitSelected}>
           Split at playhead
         </button>
@@ -163,6 +188,8 @@ export function Timeline() {
                           originX: event.clientX,
                           originStart: clip.start,
                           originEnd: clip.start + clip.duration,
+                          beforeClips: clips.map((item) => ({ ...item })),
+                          changed: false,
                         }
                         event.currentTarget.setPointerCapture(event.pointerId)
                       }}
@@ -170,6 +197,9 @@ export function Timeline() {
                         const drag = dragRef.current
                         if (!drag || drag.clipId !== clip.id) return
                         const delta = (event.clientX - drag.originX) / pxPerSecond
+                        if (Math.abs(delta) > 0.001) {
+                          drag.changed = true
+                        }
                         if (drag.mode === 'move') {
                           moveClip(clip.id, drag.originStart + delta)
                         } else if (drag.mode === 'start') {
@@ -179,11 +209,19 @@ export function Timeline() {
                         }
                       }}
                       onPointerUp={() => {
+                        const drag = dragRef.current
                         dragRef.current = null
+                        if (drag?.changed) {
+                          commitHistorySnapshot(drag.beforeClips)
+                        }
                         persist()
                       }}
                       onPointerCancel={() => {
+                        const drag = dragRef.current
                         dragRef.current = null
+                        if (drag?.changed) {
+                          commitHistorySnapshot(drag.beforeClips)
+                        }
                         persist()
                       }}
                     >

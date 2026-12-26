@@ -26,6 +26,16 @@ import {
 const VIDEO_TRACK_ID = 'track_video'
 const TEXT_TRACK_ID = 'track_text'
 const AUDIO_TRACK_ID = 'track_audio'
+const MAX_HISTORY = 50
+
+function cloneClips(clips: TimelineClip[]): TimelineClip[] {
+  return clips.map((clip) => ({ ...clip }))
+}
+
+function appendHistory(past: TimelineClip[][], snapshot: TimelineClip[]): TimelineClip[][] {
+  const next = [...past, snapshot]
+  return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next
+}
 
 export const DEFAULT_TRACKS: Track[] = [
   { id: VIDEO_TRACK_ID, kind: 'video', name: 'V1  Video / Image' },
@@ -54,6 +64,8 @@ interface EditorState {
   assets: MediaAsset[]
   tracks: Track[]
   clips: TimelineClip[]
+  past: TimelineClip[][]
+  future: TimelineClip[][]
   selectedClipId: string | null
   playhead: number
   playing: boolean
@@ -70,6 +82,7 @@ interface EditorState {
   togglePlay: () => void
   setVolume: (volume: number) => void
   toggleMute: () => void
+  setCanvasSize: (width: number, height: number) => void
   selectClip: (id: string | null) => void
   importFiles: (files: FileList | File[]) => Promise<void>
   addAssetToTimeline: (assetId: string) => void
@@ -79,6 +92,9 @@ interface EditorState {
   trimClip: (id: string, edge: 'start' | 'end', time: number) => void
   splitSelected: () => void
   deleteSelected: () => void
+  commitHistorySnapshot: (snapshot: TimelineClip[]) => void
+  undo: () => void
+  redo: () => void
   loadSampleProject: () => Promise<void>
   resetProject: () => Promise<void>
   hydrate: () => Promise<void>
@@ -115,6 +131,8 @@ export const useProjectStore = create<EditorState>((set, get) => ({
   assets: [],
   tracks: DEFAULT_TRACKS,
   clips: [],
+  past: [],
+  future: [],
   selectedClipId: null,
   playhead: 0,
   playing: false,
@@ -147,6 +165,11 @@ export const useProjectStore = create<EditorState>((set, get) => ({
   setVolume: (volume) => set({ volume: clamp(volume, 0, 1), muted: volume === 0 ? get().muted : false }),
 
   toggleMute: () => set({ muted: !get().muted }),
+
+  setCanvasSize: (width, height) => {
+    set({ width, height })
+    get().persist()
+  },
 
   selectClip: (id) => set({ selectedClipId: id }),
 
@@ -197,6 +220,8 @@ export const useProjectStore = create<EditorState>((set, get) => ({
       opacity: 1,
     }
     set((state) => ({
+      past: appendHistory(state.past, cloneClips(state.clips)),
+      future: [],
       clips: [...state.clips, clip],
       selectedClipId: clip.id,
     }))
@@ -226,6 +251,8 @@ export const useProjectStore = create<EditorState>((set, get) => ({
       y: overlappingText.length > 0 ? 0.18 : 0.82,
     }
     set((state) => ({
+      past: appendHistory(state.past, cloneClips(state.clips)),
+      future: [],
       clips: [...state.clips, clip],
       selectedClipId: clip.id,
     }))
@@ -280,7 +307,11 @@ export const useProjectStore = create<EditorState>((set, get) => ({
         }
         return next
       })
-      return applyClipEdit(state, clips)
+      return {
+        ...applyClipEdit(state, clips),
+        past: appendHistory(state.past, cloneClips(state.clips)),
+        future: [],
+      }
     })
     get().persist()
   },
@@ -349,21 +380,61 @@ export const useProjectStore = create<EditorState>((set, get) => ({
       duration: clip.duration - offset,
       trimIn: clip.trimIn + offset,
     }
-    set({
+    set((state) => ({
+      past: appendHistory(state.past, cloneClips(state.clips)),
+      future: [],
       clips: clips.flatMap((item) => (item.id === clip.id ? [left, right] : [item])),
       selectedClipId: right.id,
       statusMessage: 'Clip split at playhead',
-    })
+    }))
     get().persist()
   },
 
   deleteSelected: () => {
     const { selectedClipId, clips } = get()
     if (!selectedClipId) return
-    set({
-      ...applyClipEdit(get(), clips.filter((clip) => clip.id !== selectedClipId)),
+    set((state) => ({
+      past: appendHistory(state.past, cloneClips(state.clips)),
+      future: [],
+      ...applyClipEdit(state, clips.filter((clip) => clip.id !== selectedClipId)),
       selectedClipId: null,
-    })
+    }))
+    get().persist()
+  },
+
+  commitHistorySnapshot: (snapshot) => {
+    set((state) => ({
+      past: appendHistory(state.past, cloneClips(snapshot)),
+      future: [],
+    }))
+  },
+
+  undo: () => {
+    const { past, clips, selectedClipId } = get()
+    if (past.length === 0) return
+    const previous = past[past.length - 1]
+    const nextPast = past.slice(0, -1)
+    set((state) => ({
+      ...applyClipEdit(state, cloneClips(previous)),
+      past: nextPast,
+      future: [cloneClips(clips), ...state.future].slice(0, MAX_HISTORY),
+      selectedClipId: previous.some((clip) => clip.id === selectedClipId) ? selectedClipId : null,
+      statusMessage: 'Undid last edit',
+    }))
+    get().persist()
+  },
+
+  redo: () => {
+    const { future, clips, selectedClipId } = get()
+    if (future.length === 0) return
+    const [next, ...rest] = future
+    set((state) => ({
+      ...applyClipEdit(state, cloneClips(next)),
+      past: appendHistory(state.past, cloneClips(clips)),
+      future: rest,
+      selectedClipId: next.some((clip) => clip.id === selectedClipId) ? selectedClipId : null,
+      statusMessage: 'Redid edit',
+    }))
     get().persist()
   },
 
@@ -463,6 +534,8 @@ export const useProjectStore = create<EditorState>((set, get) => ({
         projectName: 'Sample project',
         assets,
         clips,
+        past: [],
+        future: [],
         selectedClipId: clips[0]?.id ?? null,
         playhead: 0,
         statusMessage: 'Sample project loaded — press Play to preview',
@@ -487,6 +560,8 @@ export const useProjectStore = create<EditorState>((set, get) => ({
       projectName: 'Untitled project',
       assets: [],
       clips: [],
+      past: [],
+      future: [],
       tracks: DEFAULT_TRACKS,
       selectedClipId: null,
       playhead: 0,
