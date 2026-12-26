@@ -196,7 +196,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     set({
       playing: false,
       playbackRate: 1,
-      playhead: clamp(snapTime(playhead + frames * frameDuration, 0.001), 0, duration()),
+      playhead: clamp(playhead + frames * frameDuration, 0, duration()),
     })
   },
 

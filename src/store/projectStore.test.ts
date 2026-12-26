@@ -214,3 +214,18 @@ it('avoids a manually positioned title near the top', () => {
   addTextOverlay()
   expect(useProjectStore.getState().clips.map((clip) => clip.y)).toEqual([0.19, 0.82])
 })
+
+it('steps at 30 fps without accumulating millisecond drift', () => {
+  seedStore([sampleVideoAsset], [sampleVideoClip])
+  useProjectStore.setState({ playing: true, playbackRate: 2 })
+  const { stepFrame } = useProjectStore.getState()
+  for (let i = 0; i < 60; i++) stepFrame(1)
+  expect(useProjectStore.getState().playhead).toBeCloseTo(2, 10)
+  expect(useProjectStore.getState()).toMatchObject({ playing: false, playbackRate: 1 })
+  for (let i = 0; i < 30; i++) stepFrame(-1)
+  expect(useProjectStore.getState().playhead).toBeCloseTo(1, 10)
+  stepFrame(-100)
+  expect(useProjectStore.getState().playhead).toBe(0)
+  stepFrame(300)
+  expect(useProjectStore.getState().playhead).toBe(useProjectStore.getState().duration())
+})
