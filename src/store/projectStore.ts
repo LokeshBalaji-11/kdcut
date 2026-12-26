@@ -38,7 +38,7 @@ function clipEnd(clip: TimelineClip): number {
 }
 
 function timelineDuration(clips: TimelineClip[]): number {
-  return clips.reduce((max, clip) => Math.max(max, clipEnd(clip)), 0)
+  return clips.reduce((max, clip) => Math.max(max, clipEnd(clip)), 1)
 }
 
 function nextStartOnTrack(clips: TimelineClip[], trackId: string): number {
@@ -101,6 +101,13 @@ function snapshotFromState(state: EditorState): ProjectSnapshot {
   }
 }
 
+function applyClipEdit(state: EditorState, clips: TimelineClip[]) {
+  const end = timelineDuration(clips)
+  return state.playhead >= end
+    ? { clips, playhead: end, playing: false }
+    : { clips }
+}
+
 export const useProjectStore = create<EditorState>((set, get) => ({
   projectName: 'Untitled project',
   width: PROJECT_WIDTH,
@@ -119,7 +126,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
   exportProgress: null,
   statusMessage: null,
 
-  duration: () => Math.max(timelineDuration(get().clips), 1),
+  duration: () => timelineDuration(get().clips),
 
   setPlayhead: (time) => {
     const duration = get().duration()
@@ -226,36 +233,70 @@ export const useProjectStore = create<EditorState>((set, get) => ({
   },
 
   updateClip: (id, patch) => {
-    set((state) => ({
-      clips: state.clips.map((clip) => {
+    set((state) => {
+      const clips = state.clips.map((clip) => {
         if (clip.id !== id) return clip
-        const next = { ...clip, ...patch }
+        const asset = clip.assetId ? state.assets.find((item) => item.id === clip.assetId) : undefined
+        const sourceDuration =
+          clip.kind === 'image' || clip.kind === 'text' || clip.kind === 'generated'
+            ? Number.POSITIVE_INFINITY
+            : (asset?.duration ?? clip.trimOut)
+
+        const next: TimelineClip = { ...clip, ...patch }
+
+        if (patch.start !== undefined) {
+          next.start = Number.isFinite(patch.start) ? Math.max(0, patch.start) : clip.start
+        }
+        if (patch.volume !== undefined) {
+          next.volume = Number.isFinite(patch.volume) ? clamp(patch.volume, 0, 1) : clip.volume
+        }
+        if (patch.opacity !== undefined) {
+          next.opacity = Number.isFinite(patch.opacity) ? clamp(patch.opacity, 0, 1) : clip.opacity
+        }
+        if (patch.fontSize !== undefined) {
+          next.fontSize = Number.isFinite(patch.fontSize)
+            ? clamp(patch.fontSize, 12, 160)
+            : clip.fontSize
+        }
+        if (patch.x !== undefined) {
+          next.x = Number.isFinite(patch.x) ? clamp(patch.x, 0, 1) : clip.x
+        }
+        if (patch.y !== undefined) {
+          next.y = Number.isFinite(patch.y) ? clamp(patch.y, 0, 1) : clip.y
+        }
         if (patch.duration !== undefined) {
-          next.duration = Math.max(MIN_CLIP_DURATION, patch.duration)
+          const validDuration = Number.isFinite(patch.duration) ? patch.duration : clip.duration
+          const maxDuration = Math.max(MIN_CLIP_DURATION, sourceDuration - next.trimIn)
+          next.duration = clamp(validDuration, MIN_CLIP_DURATION, maxDuration)
           next.trimOut = next.trimIn + next.duration
         }
         if (patch.trimIn !== undefined || patch.trimOut !== undefined) {
-          next.trimIn = Math.max(0, next.trimIn)
-          next.trimOut = Math.max(next.trimIn + MIN_CLIP_DURATION, next.trimOut)
+          const rawIn = Number.isFinite(next.trimIn) ? next.trimIn : clip.trimIn
+          const rawOut = Number.isFinite(next.trimOut) ? next.trimOut : clip.trimOut
+          const maxTrimIn = Math.max(0, sourceDuration - MIN_CLIP_DURATION)
+          next.trimIn = clamp(rawIn, 0, maxTrimIn)
+          next.trimOut = clamp(rawOut, next.trimIn + MIN_CLIP_DURATION, sourceDuration)
           next.duration = next.trimOut - next.trimIn
         }
         return next
-      }),
-    }))
+      })
+      return applyClipEdit(state, clips)
+    })
     get().persist()
   },
 
   moveClip: (id, start) => {
-    set((state) => ({
-      clips: state.clips.map((clip) =>
+    set((state) => {
+      const clips = state.clips.map((clip) =>
         clip.id === id ? { ...clip, start: Math.max(0, snapTime(start)) } : clip,
-      ),
-    }))
+      )
+      return applyClipEdit(state, clips)
+    })
   },
 
   trimClip: (id, edge, time) => {
-    set((state) => ({
-      clips: state.clips.map((clip) => {
+    set((state) => {
+      const clips = state.clips.map((clip) => {
         if (clip.id !== id) return clip
         const asset = clip.assetId ? state.assets.find((item) => item.id === clip.assetId) : undefined
         const sourceDuration =
@@ -282,8 +323,9 @@ export const useProjectStore = create<EditorState>((set, get) => ({
           duration,
           trimOut: clip.trimIn + duration,
         }
-      }),
-    }))
+      })
+      return applyClipEdit(state, clips)
+    })
   },
 
   splitSelected: () => {
@@ -319,7 +361,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     const { selectedClipId, clips } = get()
     if (!selectedClipId) return
     set({
-      clips: clips.filter((clip) => clip.id !== selectedClipId),
+      ...applyClipEdit(get(), clips.filter((clip) => clip.id !== selectedClipId)),
       selectedClipId: null,
     })
     get().persist()

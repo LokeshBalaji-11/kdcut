@@ -15,7 +15,6 @@ export function Timeline() {
   const playhead = useProjectStore((state) => state.playhead)
   const pxPerSecond = useProjectStore((state) => state.pxPerSecond)
   const selectedClipId = useProjectStore((state) => state.selectedClipId)
-  const duration = useProjectStore((state) => state.duration)
   const selectClip = useProjectStore((state) => state.selectClip)
   const setPlayhead = useProjectStore((state) => state.setPlayhead)
   const setPlaying = useProjectStore((state) => state.setPlaying)
@@ -28,7 +27,11 @@ export function Timeline() {
   const setPxPerSecond = useProjectStore((state) => state.setPxPerSecond)
   const scrollRef = useRef<HTMLDivElement>(null)
 
-  const laneWidth = Math.max(duration() * pxPerSecond + 240, 800)
+  const totalDuration = useMemo(
+    () => Math.max(clips.reduce((max, clip) => Math.max(max, clip.start + clip.duration), 0), 1),
+    [clips],
+  )
+  const laneWidth = Math.max(totalDuration * pxPerSecond + 240, 800)
   const dragRef = useRef<{
     clipId: string
     mode: 'move' | 'start' | 'end'
@@ -38,9 +41,9 @@ export function Timeline() {
   } | null>(null)
 
   const ticks = useMemo(() => {
-    const total = Math.ceil(duration() + 4)
+    const total = Math.ceil(totalDuration + 4)
     return Array.from({ length: total + 1 }, (_, index) => index)
-  }, [duration, clips])
+  }, [totalDuration])
 
   const timeFromEvent = (event: ReactPointerEvent | PointerEvent, lane: HTMLElement) => {
     const rect = lane.getBoundingClientRect()
@@ -80,7 +83,7 @@ export function Timeline() {
           data-testid="zoom-fit"
           onClick={() => {
             const visible = (scrollRef.current?.clientWidth ?? 800) - 148 - 32
-            setPxPerSecond(visible / Math.max(duration(), 1))
+            setPxPerSecond(visible / totalDuration)
           }}
         >
           Fit
@@ -176,6 +179,10 @@ export function Timeline() {
                         }
                       }}
                       onPointerUp={() => {
+                        dragRef.current = null
+                        persist()
+                      }}
+                      onPointerCancel={() => {
                         dragRef.current = null
                         persist()
                       }}
