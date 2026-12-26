@@ -14,6 +14,7 @@ export function Timeline() {
   const clips = useProjectStore((state) => state.clips)
   const playhead = useProjectStore((state) => state.playhead)
   const pxPerSecond = useProjectStore((state) => state.pxPerSecond)
+  const setPxPerSecond = useProjectStore((state) => state.setPxPerSecond)
   const selectedClipId = useProjectStore((state) => state.selectedClipId)
   const selectClip = useProjectStore((state) => state.selectClip)
   const setPlayhead = useProjectStore((state) => state.setPlayhead)
@@ -24,7 +25,6 @@ export function Timeline() {
   const splitSelected = useProjectStore((state) => state.splitSelected)
   const deleteSelected = useProjectStore((state) => state.deleteSelected)
   const addTextOverlay = useProjectStore((state) => state.addTextOverlay)
-  const setPxPerSecond = useProjectStore((state) => state.setPxPerSecond)
   const scrollRef = useRef<HTMLDivElement>(null)
   const canUndo = useProjectStore((state) => state.past.length > 0)
   const canRedo = useProjectStore((state) => state.future.length > 0)
@@ -47,10 +47,24 @@ export function Timeline() {
     changed: boolean
   } | null>(null)
 
+  const tickStep = pxPerSecond < 30 ? 5 : pxPerSecond < 50 ? 2 : 1
   const ticks = useMemo(() => {
     const total = Math.ceil(totalDuration + 4)
-    return Array.from({ length: total + 1 }, (_, index) => index)
-  }, [totalDuration])
+    const values: number[] = []
+    for (let t = 0; t <= total; t += tickStep) {
+      values.push(t)
+    }
+    return values
+  }, [totalDuration, tickStep])
+
+  const fitToScreen = () => {
+    const containerWidth = scrollRef.current?.clientWidth ?? 800
+    const available = Math.max(200, containerWidth - 148 - 32)
+    setPxPerSecond(available / totalDuration)
+    if (scrollRef.current) {
+      scrollRef.current.scrollLeft = 0
+    }
+  }
 
   const timeFromEvent = (event: ReactPointerEvent | PointerEvent, lane: HTMLElement) => {
     const rect = lane.getBoundingClientRect()
@@ -103,13 +117,23 @@ export function Timeline() {
         >
           +
         </button>
+        <label className="zoom-label">
+          Zoom
+          <input
+            type="range"
+            min={20}
+            max={240}
+            step="any"
+            value={pxPerSecond}
+            onChange={(event) => setPxPerSecond(Number(event.target.value))}
+            aria-label="Timeline zoom"
+            data-testid="timeline-zoom"
+          />
+        </label>
         <button
           className="btn"
           data-testid="zoom-fit"
-          onClick={() => {
-            const visible = (scrollRef.current?.clientWidth ?? 800) - 148 - 32
-            setPxPerSecond(visible / totalDuration)
-          }}
+          onClick={fitToScreen}
         >
           Fit
         </button>
@@ -154,6 +178,9 @@ export function Timeline() {
               <div
                 className="track-lane"
                 data-track={track.kind}
+                style={{
+                  backgroundImage: `repeating-linear-gradient(90deg, transparent, transparent ${Math.max(1, pxPerSecond - 1)}px, rgba(255, 255, 255, 0.04) ${pxPerSecond}px)`,
+                }}
                 onPointerDown={(event) => {
                   if (event.target !== event.currentTarget) return
                   selectClip(null)
