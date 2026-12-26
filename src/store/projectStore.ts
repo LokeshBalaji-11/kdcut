@@ -463,11 +463,14 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     if (past.length === 0) return
     const previous = past[past.length - 1]
     const nextPast = past.slice(0, -1)
+    const restored = previous.length === clips.length + 1
+      ? previous.find((clip, index) => clip.id !== clips[index]?.id)
+      : undefined
     set((state) => ({
       ...applyClipEdit(state, cloneClips(previous)),
       past: nextPast,
       future: [cloneClips(clips), ...state.future].slice(0, MAX_HISTORY),
-      selectedClipId: previous.some((clip) => clip.id === selectedClipId) ? selectedClipId : null,
+      selectedClipId: previous.some((clip) => clip.id === selectedClipId) ? selectedClipId : restored?.id ?? null,
       statusMessage: 'Undid last edit',
     }))
     get().persist()

@@ -272,3 +272,16 @@ it('allows long timeline fit scales and respects both zoom bounds', () => {
   expect(useProjectStore.getState().pxPerSecond).toBe(240)
   setPxPerSecond(80)
 })
+
+it('selects the restored clip unless another selection survives', () => {
+  seedStore([sampleVideoAsset, sampleImageAsset], [sampleVideoClip, sampleImageClip])
+  const { deleteSelected, undo, redo, selectClip } = useProjectStore.getState()
+  deleteSelected()
+  undo()
+  expect(useProjectStore.getState().selectedClipId).toBe(sampleVideoClip.id)
+  redo()
+  expect(useProjectStore.getState().selectedClipId).toBeNull()
+  selectClip(sampleImageClip.id)
+  undo()
+  expect(useProjectStore.getState().selectedClipId).toBe(sampleImageClip.id)
+})
