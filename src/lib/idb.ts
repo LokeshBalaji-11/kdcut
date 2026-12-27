@@ -23,7 +23,12 @@ function openDb(): Promise<IDBDatabase> {
       }
       request.onsuccess = () => {
         const db = request.result
+        db.onversionchange = () => {
+          if (dbPromise === opening) dbPromise = null
+          db.close()
+        }
         db.onclose = () => {
+          if (dbPromise !== opening) return
           dbPromise = null
         }
         resolve(db)
