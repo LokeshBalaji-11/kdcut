@@ -1,4 +1,5 @@
 import { drawDemoFrame } from '../lib/demo'
+import { effectiveOpacity } from '../lib/fade'
 import type { MediaAsset, TimelineClip } from '../types'
 
 function containRect(
@@ -196,7 +197,7 @@ export class MediaRuntime {
     for (const clip of visualClips) {
       if (playhead < clip.start || playhead >= clip.start + clip.duration) continue
       ctx.save()
-      ctx.globalAlpha = clip.opacity
+      ctx.globalAlpha = effectiveOpacity(clip, playhead)
 
       if (clip.kind === 'generated') {
         drawDemoFrame(ctx, clip.trimIn + (playhead - clip.start), width, height)
@@ -244,7 +245,7 @@ export class MediaRuntime {
       const startY = y - ((lines.length - 1) * lineHeight) / 2
 
       ctx.save()
-      ctx.globalAlpha = clip.opacity
+      ctx.globalAlpha = effectiveOpacity(clip, playhead)
       ctx.font = `700 ${fontSize}px ui-sans-serif, system-ui, sans-serif`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'

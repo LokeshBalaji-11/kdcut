@@ -112,17 +112,49 @@ export function Inspector() {
               </label>
             ) : null}
             {clip.kind !== 'audio' ? (
-              <label className="field">
-                Opacity
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={clip.opacity}
-                  onChange={(event) => updateClip(clip.id, { opacity: Number(event.target.value) })}
-                />
-              </label>
+              <>
+                <label className="field">
+                  Opacity
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={clip.opacity}
+                    onChange={(event) => updateClip(clip.id, { opacity: Number(event.target.value) })}
+                  />
+                </label>
+                <label className="field">
+                  Fade in (seconds)
+                  <input
+                    type="number"
+                    min={0}
+                    max={Number(clip.duration.toFixed(2))}
+                    step={0.05}
+                    data-testid="fade-in-input"
+                    value={Number((clip.fadeIn ?? 0).toFixed(2))}
+                    onChange={(event) => {
+                      const raw = event.target.value
+                      updateClip(clip.id, { fadeIn: raw === '' ? 0 : Number(raw) })
+                    }}
+                  />
+                </label>
+                <label className="field">
+                  Fade out (seconds)
+                  <input
+                    type="number"
+                    min={0}
+                    max={Number(clip.duration.toFixed(2))}
+                    step={0.05}
+                    data-testid="fade-out-input"
+                    value={Number((clip.fadeOut ?? 0).toFixed(2))}
+                    onChange={(event) => {
+                      const raw = event.target.value
+                      updateClip(clip.id, { fadeOut: raw === '' ? 0 : Number(raw) })
+                    }}
+                  />
+                </label>
+              </>
             ) : null}
             {clip.kind === 'text' ? (
               <>

@@ -460,6 +460,49 @@ button {
   right: 0;
 }
 
+.clip-label {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clip-fade-ramp {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(5, 6, 10, 0.52);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.clip-fade-ramp.in {
+  left: 0;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.clip-fade-ramp.out {
+  right: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.clip-fade-handle {
+  position: absolute;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #0b0d12;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  cursor: ew-resize;
+  z-index: 2;
+}
+
+.clip-fade-handle:hover {
+  transform: scale(1.15);
+}
+
 .playhead {
   position: absolute;
   top: 0;
