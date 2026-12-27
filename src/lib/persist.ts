@@ -1,3 +1,4 @@
+import { PROJECT_HEIGHT, PROJECT_WIDTH } from '../types'
 import { loadMediaBlob } from './idb'
 import type { MediaAsset, ProjectSnapshot } from '../types'
 
@@ -28,6 +29,10 @@ export function loadProjectSnapshot(): ProjectSnapshot | null {
       if (!Array.isArray(items) || items.some((item) => typeof item?.id !== 'string')) {
         return null
       }
+    }
+    if (![parsed.width, parsed.height].every(size => Number.isSafeInteger(size) && size > 0)) {
+      parsed.width = PROJECT_WIDTH
+      parsed.height = PROJECT_HEIGHT
     }
     return parsed
   } catch {
