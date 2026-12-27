@@ -35,6 +35,10 @@ export function loadProjectSnapshot(): ProjectSnapshot | null {
       parsed.height = PROJECT_HEIGHT
     }
     if (typeof parsed.projectName !== 'string') parsed.projectName = 'Untitled project'
+    for (const clip of parsed.clips) {
+      const start = typeof clip.start === 'string' ? Number(clip.start) : clip.start
+      clip.start = Number.isFinite(start) && start >= 0 ? start : 0
+    }
     return parsed
   } catch {
     return null
