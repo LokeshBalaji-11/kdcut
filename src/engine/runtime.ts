@@ -262,6 +262,75 @@ export class MediaRuntime {
     }
   }
 
+  async waitForFrame(
+    clips: TimelineClip[],
+    assets: MediaAsset[],
+    playhead: number,
+    timeoutMs = 5000,
+  ): Promise<void> {
+    const assetMap = new Map(assets.map((asset) => [asset.id, asset]))
+    const pending: Array<Promise<void>> = []
+
+    const waitForEvent = (target: EventTarget, events: string[]) =>
+      new Promise<void>((resolve) => {
+        let settled = false
+        const done = () => {
+          if (settled) return
+          settled = true
+          globalThis.clearTimeout(timer)
+          for (const event of events) target.removeEventListener(event, done)
+          resolve()
+        }
+        const timer = globalThis.setTimeout(done, timeoutMs)
+        for (const event of events) target.addEventListener(event, done, { once: true })
+      })
+
+    for (const clip of clips) {
+      if (playhead < clip.start || playhead >= clip.start + clip.duration) continue
+      if (!clip.assetId) continue
+      const asset = assetMap.get(clip.assetId)
+      if (!asset) continue
+
+      if (clip.kind === 'video') {
+        const video = this.videos.get(clip.id)
+        if (!video || video.error) continue
+        const localTime = Math.max(0, clip.trimIn + (playhead - clip.start))
+        pending.push(
+          (async () => {
+            if (video.readyState < 2 && !video.error) {
+              await waitForEvent(video, ['loadeddata', 'canplay', 'error'])
+            }
+            if (video.error) return
+            const targetTime = Number.isFinite(video.duration)
+              ? Math.min(localTime, video.duration)
+              : localTime
+            if (!video.seeking && Math.abs(video.currentTime - targetTime) > 0.001) {
+              try {
+                video.currentTime = targetTime
+              } catch {
+                return
+              }
+            }
+            if (video.seeking && !video.error) {
+              await waitForEvent(video, ['seeked', 'error'])
+            }
+          })(),
+        )
+      }
+
+      if (clip.kind === 'image') {
+        const image = this.images.get(asset.id)
+        if (image && !image.complete) {
+          pending.push(waitForEvent(image, ['load', 'error']))
+        }
+      }
+    }
+
+    if (pending.length > 0) {
+      await Promise.all(pending)
+    }
+  }
+
   getMediaElements(): Array<HTMLMediaElement> {
     return [...this.videos.values(), ...this.audios.values()]
   }
