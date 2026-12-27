@@ -76,6 +76,7 @@ interface EditorState {
   hydrated: boolean
   busyLabel: string | null
   exportProgress: number | null
+  saveFailed: boolean
   statusMessage: string | null
   duration: () => number
   setPlayhead: (time: number) => void
@@ -148,6 +149,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
   hydrated: false,
   busyLabel: null,
   exportProgress: null,
+  saveFailed: false,
   statusMessage: null,
 
   duration: () => timelineDuration(get().clips),
@@ -642,7 +644,7 @@ export const useProjectStore = create<EditorState>((set, get) => ({
   },
 
   persist: () => {
-    saveProjectSnapshot(snapshotFromState(get()))
+    set({ saveFailed: !saveProjectSnapshot(snapshotFromState(get())) })
   },
 
   setPxPerSecond: (value, minimum = 20) => set({ pxPerSecond: clamp(value, minimum, 240) }),

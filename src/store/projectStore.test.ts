@@ -325,3 +325,19 @@ it('rejects dropped files without disturbing a busy operation', async () => {
     setBusyLabel(null)
   }
 })
+
+it('keeps edits and clears the autosave warning after a successful retry', () => {
+  seedStore([], [])
+  const write = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
+    throw new Error('Quota exceeded')
+  })
+  try {
+    useProjectStore.getState().addTextOverlay()
+    expect(useProjectStore.getState().saveFailed).toBe(true)
+    expect(useProjectStore.getState().clips).toHaveLength(1)
+    useProjectStore.getState().persist()
+    expect(useProjectStore.getState().saveFailed).toBe(false)
+  } finally {
+    write.mockRestore()
+  }
+})

@@ -3,11 +3,12 @@ import type { MediaAsset, ProjectSnapshot } from '../types'
 
 const STORAGE_KEY = 'kdcut.project.v1'
 
-export function saveProjectSnapshot(snapshot: ProjectSnapshot): void {
+export function saveProjectSnapshot(snapshot: ProjectSnapshot): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot))
+    return true
   } catch {
-    // Ignore storage quota or private browsing errors.
+    return false
   }
 }
 

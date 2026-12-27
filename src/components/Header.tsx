@@ -13,7 +13,9 @@ export function Header() {
   const duration = useProjectStore((state) => state.duration)
   const exportProgress = useProjectStore((state) => state.exportProgress)
   const busyLabel = useProjectStore((state) => state.busyLabel)
-  const statusMessage = useProjectStore((state) => state.statusMessage)
+  const saveFailed = useProjectStore((state) => state.saveFailed)
+  const editorMessage = useProjectStore((state) => state.statusMessage)
+  const statusMessage = saveFailed ? 'Autosave failed. Keep this tab open.' : editorMessage
   const setPlaying = useProjectStore((state) => state.setPlaying)
   const setCanvasSize = useProjectStore((state) => state.setCanvasSize)
   const setExportProgress = useProjectStore((state) => state.setExportProgress)
