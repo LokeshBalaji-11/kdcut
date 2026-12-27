@@ -23,6 +23,12 @@ export function loadProjectSnapshot(): ProjectSnapshot | null {
   try {
     const parsed = JSON.parse(raw) as ProjectSnapshot
     if (parsed.version !== 1) return null
+    const collections = [parsed.assets, parsed.clips, parsed.tracks]
+    for (const items of collections) {
+      if (!Array.isArray(items) || items.some((item) => typeof item?.id !== 'string')) {
+        return null
+      }
+    }
     return parsed
   } catch {
     return null

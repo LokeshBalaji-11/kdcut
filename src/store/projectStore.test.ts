@@ -341,3 +341,18 @@ it('keeps edits and clears the autosave warning after a successful retry', () =>
     write.mockRestore()
   }
 })
+
+it('finishes startup without overwriting malformed project collections', async () => {
+  const key = 'kdcut.project.v1'
+  for (const field of ['assets', 'clips', 'tracks']) {
+    for (const value of [undefined, {}, [null]]) {
+      const raw = JSON.stringify({ version: 1, assets: [], clips: [], tracks: [], [field]: value })
+      localStorage.setItem(key, raw)
+      useProjectStore.setState({ hydrated: false })
+      await useProjectStore.getState().hydrate()
+      expect(useProjectStore.getState().hydrated).toBe(true)
+      expect(localStorage.getItem(key)).toBe(raw)
+    }
+  }
+  localStorage.removeItem(key)
+})
