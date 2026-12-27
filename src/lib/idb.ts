@@ -13,7 +13,7 @@ let dbPromise: Promise<IDBDatabase> | null = null
 
 function openDb(): Promise<IDBDatabase> {
   if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
+    const opening = new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, DB_VERSION)
       request.onupgradeneeded = () => {
         const db = request.result
@@ -29,9 +29,12 @@ function openDb(): Promise<IDBDatabase> {
         resolve(db)
       }
       request.onerror = () => {
-        dbPromise = null
         reject(request.error ?? new Error('Failed to open IndexedDB'))
       }
+    })
+    dbPromise = opening
+    void opening.catch(() => {
+      if (dbPromise === opening) dbPromise = null
     })
   }
   return dbPromise
