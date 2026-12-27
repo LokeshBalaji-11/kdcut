@@ -34,6 +34,7 @@ export function loadProjectSnapshot(): ProjectSnapshot | null {
       parsed.width = PROJECT_WIDTH
       parsed.height = PROJECT_HEIGHT
     }
+    if (typeof parsed.projectName !== 'string') parsed.projectName = 'Untitled project'
     return parsed
   } catch {
     return null
