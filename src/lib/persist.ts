@@ -46,15 +46,16 @@ export function clearProjectSnapshot(): void {
 export async function rehydrateAssets(
   assets: ProjectSnapshot['assets'],
 ): Promise<MediaAsset[]> {
-  const loaded = await Promise.all(
-    assets.map(async (asset) => {
-      const stored = await loadMediaBlob(asset.id)
-      if (!stored) return null
-      return {
-        ...asset,
-        objectUrl: URL.createObjectURL(stored.blob),
-      }
-    }),
-  )
-  return loaded.filter((asset): asset is MediaAsset => asset !== null)
+  const records = await Promise.all(assets.map(asset => loadMediaBlob(asset.id)))
+  const loaded: MediaAsset[] = []
+  try {
+    assets.forEach((asset, index) => {
+      const stored = records[index]
+      if (stored) loaded.push({ ...asset, objectUrl: URL.createObjectURL(stored.blob) })
+    })
+    return loaded
+  } catch (error) {
+    for (const asset of loaded) URL.revokeObjectURL(asset.objectUrl)
+    throw error
+  }
 }
