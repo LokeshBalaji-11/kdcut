@@ -43,6 +43,7 @@ export async function saveMediaBlob(record: StoredMedia): Promise<void> {
     const tx = db.transaction(MEDIA_STORE, 'readwrite')
     tx.objectStore(MEDIA_STORE).put(record)
     tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? new Error('Media transaction aborted'))
     tx.onerror = () => reject(tx.error ?? new Error('Failed to save media'))
   })
 }
@@ -63,6 +64,7 @@ export async function deleteMediaBlob(id: string): Promise<void> {
     const tx = db.transaction(MEDIA_STORE, 'readwrite')
     tx.objectStore(MEDIA_STORE).delete(id)
     tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? new Error('Media transaction aborted'))
     tx.onerror = () => reject(tx.error ?? new Error('Failed to delete media'))
   })
 }
@@ -73,6 +75,7 @@ export async function clearMediaBlobs(): Promise<void> {
     const tx = db.transaction(MEDIA_STORE, 'readwrite')
     tx.objectStore(MEDIA_STORE).clear()
     tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? new Error('Media transaction aborted'))
     tx.onerror = () => reject(tx.error ?? new Error('Failed to clear media'))
   })
 }
